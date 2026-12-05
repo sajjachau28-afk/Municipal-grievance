@@ -1,0 +1,56 @@
+[
+    {
+        "configuration": "combined_logistic_regression",
+        "features": "combined",
+        "classifier": "Logistic Regression",
+        "accuracy": 0.9262295081967213,
+        "macro_precision": 0.9300076639047228,
+        "macro_recall": 0.928778172108004,
+        "macro_f1": 0.9275021025105152
+    },
+    {
+        "configuration": "character_logistic_regression",
+        "features": "character",
+        "classifier": "Logistic Regression",
+        "accuracy": 0.9207650273224044,
+        "macro_precision": 0.9235860778319318,
+        "macro_recall": 0.9221517715477799,
+        "macro_f1": 0.9216120711417181
+    },
+    {
+        "configuration": "combined_linear_svm",
+        "features": "combined",
+        "classifier": "Linear SVM",
+        "accuracy": 0.9207650273224044,
+        "macro_precision": 0.9208169672306371,
+        "macro_recall": 0.9245284040189503,
+        "macro_f1": 0.9208185590494238
+    },
+    {
+        "configuration": "character_linear_svm",
+        "features": "character",
+        "classifier": "Linear SVM",
+        "accuracy": 0.9180327868852459,
+        "macro_precision": 0.9198765470640471,
+        "macro_recall": 0.9201259612236503,
+        "macro_f1": 0.9189596370546311
+    },
+    {
+        "configuration": "word_linear_svm",
+        "features": "word",
+        "classifier": "Linear SVM",
+        "accuracy": 0.9153005464480874,
+        "macro_precision": 0.9191157762286741,
+        "macro_recall": 0.919851533270651,
+        "macro_f1": 0.9157090359395946
+    },
+    {
+        "configuration": "word_logistic_regression",
+        "features": "word",
+        "classifier": "Logistic Regression",
+        "accuracy": 0.9098360655737705,
+        "macro_precision": 0.9158428143434881,
+        "macro_recall": 0.9137724349646619,
+        "macro_f1": 0.911581403376867
+    }
+]
