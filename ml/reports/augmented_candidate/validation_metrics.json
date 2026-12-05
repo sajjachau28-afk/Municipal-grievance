@@ -1,0 +1,10 @@
+{
+    "model": "Combined TF-IDF + Logistic Regression (augmented)",
+    "training_rows": 1583,
+    "validation_rows": 366,
+    "accuracy": 0.9262295081967213,
+    "macro_precision": 0.9302777662735204,
+    "macro_recall": 0.9293521516998409,
+    "macro_f1": 0.9276350115252933,
+    "sklearn_version": "1.9.1"
+}
