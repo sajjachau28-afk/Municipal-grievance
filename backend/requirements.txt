@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+pydantic[email]>=2.0
+python-dotenv
+python-jose[cryptography]
+argon2-cffi
+joblib
+pandas
+scikit-learn==1.9.1
+pytest
+httpx
