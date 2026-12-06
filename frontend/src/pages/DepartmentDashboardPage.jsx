@@ -8,22 +8,46 @@ function ComplaintLocationMap({ lat, lng, address }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
-    if (!containerRef.current || lat == null || lng == null) return;
+    const latitude = Number(lat);
+    const longitude = Number(lng);
 
-    const map = L.map(containerRef.current).setView([lat, lng], 15);
+    if (
+      !containerRef.current ||
+      lat == null ||
+      lng == null ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      return;
+    }
+
+    const map = L.map(containerRef.current).setView(
+      [latitude, longitude],
+      15
+    );
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
     }).addTo(map);
 
-    L.marker([lat, lng])
+    L.marker([latitude, longitude])
       .addTo(map)
-      .bindPopup(address || `${lat}, ${lng}`);
+      .bindPopup(address || `${latitude}, ${longitude}`);
 
-    return () => map.remove();
+    const timer = window.setTimeout(() => map.invalidateSize(), 150);
+
+    return () => {
+      window.clearTimeout(timer);
+      map.remove();
+    };
   }, [lat, lng, address]);
 
-  if (lat == null || lng == null) {
+  if (
+    lat == null ||
+    lng == null ||
+    !Number.isFinite(Number(lat)) ||
+    !Number.isFinite(Number(lng))
+  ) {
     return (
       <div className="flex min-h-28 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-xs text-slate-500">
         Location coordinates are not available for this complaint.
@@ -90,15 +114,6 @@ function StatCard({ label, value, note, color, icon, loading }) {
         >
           {icon}
         </div>
-      </div>
-      <div
-        className="mt-4 h-1 w-full rounded-full"
-        style={{ backgroundColor: `${color}25` }}
-      >
-        <div
-          className="h-1 w-1/2 rounded-full"
-          style={{ backgroundColor: color }}
-        />
       </div>
     </div>
   );
@@ -190,6 +205,25 @@ export default function DepartmentDashboardPage({ departmentSession }) {
     loadHistory(item.complaint_id);
   };
 
+  const closeDetails = () => {
+    setSelectedId(null);
+    setHistory([]);
+    setRemarks("");
+    setErrorMsg("");
+    setNoticeMsg("");
+  };
+
+  useEffect(() => {
+    if (!selectedId) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") closeDetails();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedId]);
+
   const counts = useMemo(
     () => ({
       total: stats?.total ?? rows.length,
@@ -228,7 +262,10 @@ export default function DepartmentDashboardPage({ departmentSession }) {
         return false;
       }
 
-      if (dateFilter && !String(item.created_at || "").startsWith(dateFilter)) {
+      if (
+        dateFilter &&
+        !String(item.created_at || "").startsWith(dateFilter)
+      ) {
         return false;
       }
 
@@ -324,7 +361,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
 
   return (
     <div className="min-w-0 space-y-8 pb-8">
-      {/* Page header */}
       <header className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#103F6B] to-[#1C6093] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-7">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-100">
@@ -351,7 +387,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
         </button>
       </header>
 
-      {/* Feedback */}
       {errorMsg && (
         <div
           role="alert"
@@ -372,7 +407,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
         </div>
       )}
 
-      {/* Statistics */}
       <section className="space-y-4">
         <SectionHeading
           eyebrow="At a glance"
@@ -387,7 +421,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
         </div>
       </section>
 
-      {/* Complaint register */}
       <section id="complaints" className="space-y-4">
         <SectionHeading
           eyebrow="Assigned complaint records"
@@ -395,7 +428,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
           description="Search and filter complaints assigned to your department."
         />
 
-        {/* Filters */}
         <form
           onSubmit={(event) => event.preventDefault()}
           className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
@@ -471,7 +503,6 @@ export default function DepartmentDashboardPage({ departmentSession }) {
           </div>
         </form>
 
-        {/* Complaint table */}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <div>
@@ -571,27 +602,69 @@ export default function DepartmentDashboardPage({ departmentSession }) {
         </div>
       </section>
 
-      {/* Selected complaint */}
-      <section id="complaint-details" className="space-y-4">
-        <SectionHeading
-          eyebrow="Complaint workspace"
-          title="Complaint Details & Action"
-          description="Inspect the complaint, view its location and history, and update its status."
-        />
+      {selectedItem && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 backdrop-blur-[2px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDetails();
+          }}
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="department-complaint-title"
+            className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-slate-50 shadow-2xl"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#174F83]">
+                  Complaint workspace
+                </p>
+                <h2
+                  id="department-complaint-title"
+                  className="mt-1 text-lg font-bold text-slate-900"
+                >
+                  Complaint Details & Action
+                </h2>
+                <p className="mt-1 font-mono text-xs text-slate-500">
+                  {selectedItem.complaint_id}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeDetails}
+                aria-label="Close complaint details"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100"
+              >
+                Close ✕
+              </button>
+            </div>
 
-        {selectedItem ? (
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-            <div className="space-y-5 xl:col-span-7">
-              {/* Complaint information */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+                >
+                  {errorMsg}
+                </div>
+              )}
+
+              {noticeMsg && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800"
+                >
+                  {noticeMsg}
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#174F83]">
                       Complaint record
                     </p>
-                    <h3 className="mt-1 font-mono text-sm font-bold text-slate-900">
-                      {selectedItem.complaint_id}
-                    </h3>
                     <p className="mt-1 text-[11px] text-slate-500">
                       Submitted: {formatDate(selectedItem.created_at)}
                     </p>
@@ -658,8 +731,7 @@ export default function DepartmentDashboardPage({ departmentSession }) {
                 </div>
               </div>
 
-              {/* Location */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="mb-4">
                   <h3 className="text-sm font-bold text-slate-900">
                     Complaint Location
@@ -687,13 +759,10 @@ export default function DepartmentDashboardPage({ departmentSession }) {
                     </p>
                   )}
               </div>
-            </div>
 
-            <div className="space-y-5 xl:col-span-5">
-              {/* Status update */}
               <form
                 onSubmit={handleStatusSave}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
               >
                 <div className="mb-4">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#174F83]">
@@ -768,8 +837,7 @@ export default function DepartmentDashboardPage({ departmentSession }) {
                 )}
               </form>
 
-              {/* Status history */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="mb-4">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#174F83]">
                     Complaint activity
@@ -823,22 +891,9 @@ export default function DepartmentDashboardPage({ departmentSession }) {
                 )}
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#174F83]/10 text-2xl text-[#174F83]">
-              ☷
-            </div>
-            <h3 className="mt-4 text-sm font-bold text-slate-800">
-              No complaint selected
-            </h3>
-            <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
-              Select Inspect on a complaint in the register to view its details,
-              location, status history and available actions.
-            </p>
-          </div>
-        )}
-      </section>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

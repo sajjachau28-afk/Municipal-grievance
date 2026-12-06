@@ -290,6 +290,21 @@ function FieldLabel({ children }) {
   );
 }
 
+function DepartmentStatusCard({ label, count, color }) {
+  return (
+    <div className="rounded-xl bg-white p-4">
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
+        {count}
+      </p>
+      <div
+        className="mt-3 h-1 rounded-full"
+        style={{ backgroundColor: color }}
+      />
+    </div>
+  );
+}
+
 export default function AdminDashboardPage() {
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState(null);
@@ -312,6 +327,7 @@ export default function AdminDashboardPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
 
@@ -335,8 +351,6 @@ export default function AdminDashboardPage() {
       if (filters.dateFrom) params.date_from = filters.dateFrom;
       if (filters.dateTo) params.date_to = filters.dateTo;
 
-      // Department filtering remains local because the current backend
-      // complaints endpoint does not accept a department parameter.
       const [complaintsData, statsData, analyticsData, reviewData] =
         await Promise.all([
           apiClient.adminGetComplaints(params),
@@ -388,6 +402,43 @@ export default function AdminDashboardPage() {
     return rows.filter((item) => item.department === deptFilter);
   }, [rows, deptFilter]);
 
+  const selectedDepartmentComplaints = useMemo(
+    () =>
+      selectedDepartment
+        ? rows.filter((item) => item.department === selectedDepartment)
+        : [],
+    [rows, selectedDepartment]
+  );
+
+  const departmentStatusCounts = useMemo(() => {
+    const counts = {
+      total: selectedDepartmentComplaints.length,
+      pending: 0,
+      inProgress: 0,
+      resolved: 0,
+      rejected: 0,
+      other: 0,
+    };
+
+    selectedDepartmentComplaints.forEach((item) => {
+      const status = String(item.status || "").toLowerCase().replace(/[_-]/g, " ");
+
+      if (status === "pending" || status === "submitted" || status === "assigned") {
+        counts.pending += 1;
+      } else if (status === "in progress") {
+        counts.inProgress += 1;
+      } else if (status === "resolved") {
+        counts.resolved += 1;
+      } else if (status === "rejected") {
+        counts.rejected += 1;
+      } else {
+        counts.other += 1;
+      }
+    });
+
+    return counts;
+  }, [selectedDepartmentComplaints]);
+
   const categoryChartData = useMemo(
     () => toChartRows(analytics?.category_distribution),
     [analytics]
@@ -426,6 +477,7 @@ export default function AdminDashboardPage() {
     setStatusFilter("All");
     setDateFrom("");
     setDateTo("");
+    setSelectedDepartment(null);
     setSavedNotice("");
     loadDashboard();
   };
@@ -497,6 +549,13 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const selectDepartment = (department) => {
+    setSelectedDepartment((current) =>
+      current === department ? null : department
+    );
+    setDeptFilter(department);
+  };
+
   const overviewCards = [
     {
       label: "Total Complaints",
@@ -547,7 +606,6 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-w-0 space-y-8 pb-8">
-      {/* Page heading */}
       <header className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-[#103F6B] to-[#1C6093] p-6 text-white shadow-sm sm:flex-row sm:items-center sm:p-7">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-100">
@@ -574,7 +632,6 @@ export default function AdminDashboardPage() {
         </button>
       </header>
 
-      {/* Feedback */}
       {errorMsg && (
         <div
           role="alert"
@@ -595,7 +652,6 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Overview */}
       <section id="overview" className="space-y-4">
         <SectionHeading
           eyebrow="At a glance"
@@ -610,7 +666,6 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Manual review */}
       <section id="manual-review" className="space-y-4">
         <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 sm:p-6">
           <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
@@ -788,49 +843,201 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Department distribution */}
+      {/* Interactive department distribution */}
       <section className="space-y-4">
         <SectionHeading
           eyebrow="Workload allocation"
           title="Department Distribution"
-          description="Complaint allocation across municipal departments, based on backend data."
+          description="Select a department to view its complaints and status-wise workload."
+          action={
+            selectedDepartment ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedDepartment(null);
+                  setDeptFilter("All");
+                }}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Clear selection
+              </button>
+            ) : null
+          }
         />
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          {departmentChartData.length === 0 ? (
-            <p className="p-6 text-sm text-slate-500">
-              No department distribution data available.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3.5 font-semibold">Department</th>
-                    <th className="px-5 py-3.5 text-right font-semibold">
-                      Total Assigned
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {departmentChartData.map((item) => (
-                    <tr key={item.name} className="transition hover:bg-slate-50">
-                      <td className="px-5 py-3.5 font-medium text-slate-800">
+        {departmentChartData.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+            No department distribution data available.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {departmentChartData.map((item, index) => {
+              const isSelected = selectedDepartment === item.name;
+
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => selectDepartment(item.name)}
+                  aria-pressed={isSelected}
+                  className={`rounded-2xl border p-5 text-left transition hover:-translate-y-0.5 hover:shadow-md ${
+                    isSelected
+                      ? "border-[#174F83] bg-[#174F83]/5 ring-2 ring-[#174F83]/10"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: COLORS[index % COLORS.length],
+                        }}
+                      />
+                      <span className="text-sm font-semibold text-slate-800">
                         {item.name}
-                      </td>
-                      <td className="px-5 py-3.5 text-right font-mono font-semibold text-slate-900">
-                        {item.count.toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">
+                      {isSelected ? "Selected" : "View"}
+                    </span>
+                  </div>
+                  <p className="mt-5 text-3xl font-bold tabular-nums text-slate-900">
+                    {item.count.toLocaleString()}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Total assigned complaints
+                  </p>
+                  <div className="mt-4 flex items-center justify-between text-xs font-semibold text-[#174F83]">
+                    <span>View department workload</span>
+                    <span aria-hidden="true">→</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {selectedDepartment && (
+          <div className="space-y-4 rounded-2xl border border-[#174F83]/15 bg-[#F7FAFD] p-4 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#174F83]">
+                  Department overview
+                </p>
+                <h3 className="mt-1 text-lg font-bold text-slate-900">
+                  {selectedDepartment}
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Status breakdown based on the currently loaded complaint records.
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
+                {departmentStatusCounts.total} complaints
+              </span>
             </div>
-          )}
-        </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <DepartmentStatusCard
+                label="Total"
+                count={departmentStatusCounts.total}
+                color="#174F83"
+              />
+              <DepartmentStatusCard
+                label="Pending"
+                count={departmentStatusCounts.pending}
+                color="#D69A35"
+              />
+              <DepartmentStatusCard
+                label="In Progress"
+                count={departmentStatusCounts.inProgress}
+                color="#3984B9"
+              />
+              <DepartmentStatusCard
+                label="Resolved"
+                count={departmentStatusCounts.resolved}
+                color="#27966D"
+              />
+              <DepartmentStatusCard
+                label="Rejected"
+                count={departmentStatusCounts.rejected}
+                color="#D87568"
+              />
+            </div>
+
+            {departmentStatusCounts.other > 0 && (
+              <p className="text-xs text-slate-500">
+                Other or unrecognised statuses: {departmentStatusCounts.other}
+              </p>
+            )}
+
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 px-4 py-3">
+                <h4 className="text-sm font-bold text-slate-800">
+                  Department Complaints
+                </h4>
+              </div>
+
+              {selectedDepartmentComplaints.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-500">
+                  No complaint records for this department are available in the
+                  currently loaded records.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[650px] text-left text-sm">
+                    <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Complaint ID</th>
+                        <th className="px-4 py-3 font-semibold">Category</th>
+                        <th className="px-4 py-3 font-semibold">Priority</th>
+                        <th className="px-4 py-3 font-semibold">Status</th>
+                        <th className="px-4 py-3 font-semibold">Submitted</th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          Details
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {selectedDepartmentComplaints.map((item) => (
+                        <tr key={item.complaint_id} className="hover:bg-slate-50">
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-[#174F83]">
+                            {item.complaint_id}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-700">
+                            {item.predicted_category || "Unassigned"}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusBadge value={item.priority || "Normal"} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusBadge value={item.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                            {formatDate(item.created_at)}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openComplaintDetails(item.complaint_id)
+                              }
+                              className="rounded-lg border border-[#174F83]/20 px-3 py-1.5 text-xs font-semibold text-[#174F83] hover:bg-[#174F83] hover:text-white"
+                            >
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* Analytics */}
       <section id="analytics" className="space-y-4">
         <SectionHeading
           eyebrow="Insights & reports"
@@ -869,7 +1076,6 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* All complaints */}
       <section id="complaints" className="space-y-4">
         <SectionHeading
           eyebrow="Complaint records"
@@ -906,7 +1112,12 @@ export default function AdminDashboardPage() {
               <FieldLabel>Department</FieldLabel>
               <select
                 value={deptFilter}
-                onChange={(event) => setDeptFilter(event.target.value)}
+                onChange={(event) => {
+                  setDeptFilter(event.target.value);
+                  setSelectedDepartment(
+                    event.target.value === "All" ? null : event.target.value
+                  );
+                }}
                 className={inputClass}
               >
                 <option value="All">All departments</option>
@@ -1012,7 +1223,9 @@ export default function AdminDashboardPage() {
                 Complaint Register
               </h3>
               <p className="mt-1 text-[11px] text-slate-500">
-                {loading ? "Loading records..." : `${filteredRows.length} records displayed`}
+                {loading
+                  ? "Loading records..."
+                  : `${filteredRows.length} records displayed`}
               </p>
             </div>
             <span className="rounded-full bg-[#174F83]/10 px-3 py-1 text-[10px] font-semibold text-[#174F83]">
@@ -1097,7 +1310,6 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
-      {/* Complaint details modal */}
       {(selectedComplaint || detailLoading) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-[2px] sm:p-5"
