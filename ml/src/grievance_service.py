@@ -6,7 +6,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from ml.src.predict import predict_complaint
-from ml.src.routing import determine_priority, allocate_department
+from ml.src.routing import (
+    determine_priority,
+    determine_safety_department,
+    allocate_department,
+)
 
 
 def process_complaint(text: str):
@@ -18,12 +22,16 @@ def process_complaint(text: str):
     category = prediction["predicted_category"]
     review_required = prediction["review_required"]
 
-    # Avoid automatic department assignment for low-confidence predictions.
-    department = (
-        "Manual Review Required"
-        if review_required
-        else allocate_department(category)
-    )
+    # First, check whether the complaint describes a
+    # category-specific safety hazard.
+    safety_department = determine_safety_department(text)
+
+    if safety_department:
+        department = safety_department
+    elif review_required:
+        department = "Manual Review Required"
+    else:
+        department = allocate_department(category)
 
     return {
         "complaint_text": text,

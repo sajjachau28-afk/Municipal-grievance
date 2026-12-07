@@ -213,59 +213,80 @@ export default function LoginOtpPage({ onSessionChange }) {
     }
   };
 
-  const handleVerify = async (event) => {
-    event.preventDefault();
-    setErrorMsg("");
+  
+const handleVerify = async (event) => {
+  event.preventDefault();
+  setErrorMsg("");
 
-    const code = digits.join("");
+  const code = digits.join("");
 
-    if (code.length !== 6) {
-      setErrorMsg("Enter all 6 digits of your verification code.");
+  if (code.length !== 6) {
+    setErrorMsg("Enter all 6 digits of your verification code.");
+    return;
+  }
+
+  setSubmitting(true);
+
+  try {
+    const response = await apiClient.verifyOtp({
+      contact: contact.trim(),
+      otp: code,
+    });
+
+    // Email verified, but admin has not activated the account yet.
+    if (response.verified && !response.active) {
+      setErrorMsg(
+        response.message ||
+          "Your email has been verified. Your account is awaiting admin activation."
+      );
+      setOtpSent(false);
+      setDigits(["", "", "", "", "", ""]);
+      setCooldown(0);
       return;
     }
 
-    setSubmitting(true);
+    const user = response.user;
 
-    try {
-      const response = await apiClient.verifyOtp({
-        contact: contact.trim(),
-        otp: code,
-      });
-
-      const user = response.user;
-
-      // Prevent a user from entering a different portal
-      // using an account with the wrong role.
-      if (isAdminLogin && user.role !== "admin") {
-        setErrorMsg("This account does not have administrator access.");
-        return;
-      }
-
-      if (isDepartmentLogin && user.role !== "department") {
-        setErrorMsg("This account does not have department staff access.");
-        return;
-      }
-
-      if (!isAdminLogin && !isDepartmentLogin && user.role !== "citizen") {
-        setErrorMsg("Please use the correct portal for this account.");
-        return;
-      }
-
-      onSessionChange(user);
-
-      if (user.role === "admin") {
-        navigate("/staff-console");
-      } else if (user.role === "department") {
-        navigate("/department-console");
-      } else {
-        navigate("/");
-      }
-    } catch (error) {
-      setErrorMsg(getErrorMessage(error));
-    } finally {
-      setSubmitting(false);
+    // Guard against missing user data or an incomplete login response.
+    if (!user || !user.role) {
+      setErrorMsg(
+        "Verification succeeded, but user information could not be loaded. Please try logging in again."
+      );
+      return;
     }
-  };
+
+    // Prevent a user from entering a different portal using an account with the wrong role.
+    if (isAdminLogin && user.role !== "admin") {
+      setErrorMsg("This account does not have administrator access.");
+      return;
+    }
+
+    if (isDepartmentLogin && user.role !== "department") {
+      setErrorMsg("This account does not have department staff access.");
+      return;
+    }
+
+    if (!isAdminLogin && !isDepartmentLogin && user.role !== "citizen") {
+      setErrorMsg("Please use the correct portal for this account.");
+      return;
+    }
+
+    onSessionChange(user);
+
+    if (user.role === "admin") {
+      navigate("/staff-console");
+    } else if (user.role === "department") {
+      navigate("/department-console");
+    } else {
+      navigate("/");
+    }
+  } catch (error) {
+    setErrorMsg(getErrorMessage(error));
+  } finally {
+    setSubmitting(false);
+  }
+};
+
 
   const handleChangeContact = () => {
     setOtpSent(false);

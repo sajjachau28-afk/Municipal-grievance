@@ -67,7 +67,7 @@ def register(data: RegisterRequest, db: Session = Depends(get_db)):
 def send_otp(data: SendOTPRequest, db: Session = Depends(get_db)):
     user = find_user(db, data)
 
-    if not user or not user.is_active:
+    if not user:
         raise HTTPException(
             status_code=404,
             detail="Account not found. Please register first."
@@ -86,14 +86,15 @@ def send_otp(data: SendOTPRequest, db: Session = Depends(get_db)):
         "expires_in_seconds": 300
     }
 
-
-@router.post("/verify-otp", response_model=TokenResponse)
+@router.post("/verify-otp")
 def verify_otp(data: VerifyOTPRequest, db: Session = Depends(get_db)):
     user = find_user(db, data)
 
-    if not user or not user.is_active:
+    if not user:
         raise HTTPException(status_code=404, detail="Account not found.")
 
+    # Allow OTP verification even when a staff account is inactive.
+    # Verification and permission to log in are separate steps.
     contact = get_contact(data)
 
     if not verify_saved_otp(db, user.id, contact, data.otp):
@@ -105,9 +106,22 @@ def verify_otp(data: VerifyOTPRequest, db: Session = Depends(get_db)):
     user.is_verified = True
     db.commit()
 
+    if not user.is_active:
+        return {
+            "success": True,
+            "verified": True,
+            "active": False,
+            "message": "Email verified. Your account is awaiting admin activation."
+        }
+
     token = create_access_token(user.id, user.role)
 
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "verified": True,
+        "active": True
+    }
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):

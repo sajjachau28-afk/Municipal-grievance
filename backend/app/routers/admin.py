@@ -1,16 +1,25 @@
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from datetime import date, datetime, time
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
 from app.models.complaint import Complaint
 from app.core.dependencies import get_current_user
-from datetime import date, datetime, time
-from typing import Optional
-from fastapi import Query
-from app.schemas.admin import ManualClassificationRequest
+from app.schemas.admin import (
+    ManualClassificationRequest,
+    StaffAccountCreate,
+    StaffAccountStatusUpdate,
+    StaffAccountResponse,
+)
+
+
+router = APIRouter(prefix="/api/admin", tags=["Admin"])
+
 
 CATEGORY_DEPARTMENTS = {
     "Waste & Sanitation": "Waste Management Department",
@@ -20,10 +29,20 @@ CATEGORY_DEPARTMENTS = {
     "Streetlights": "Electrical / Streetlight Department",
     "Parks & Public Spaces": "Parks and Public Spaces Department",
     "Public Health & Hygiene": "Public Health Department",
-    "Municipal Certificates": "Municipal Administration Department"
+    "Municipal Certificates": "Municipal Administration Department",
 }
 
-router = APIRouter(prefix="/api/admin", tags=["Admin"])
+
+VALID_DEPARTMENTS = {
+    "Waste Management Department",
+    "Roads and Infrastructure Department",
+    "Water Supply Department",
+    "Drainage and Sewerage Department",
+    "Electrical / Streetlight Department",
+    "Parks and Public Spaces Department",
+    "Public Health Department",
+    "Municipal Administration Department",
+}
 
 
 def get_admin_user(
@@ -36,6 +55,10 @@ def get_admin_user(
         )
     return current_user
 
+
+# --------------------------------------------------
+# DASHBOARD STATISTICS
+# --------------------------------------------------
 
 @router.get("/stats")
 def get_admin_stats(
@@ -87,6 +110,11 @@ def get_admin_stats(
         }
     }
 
+
+# --------------------------------------------------
+# COMPLAINT QUERY AND RESPONSE
+# --------------------------------------------------
+
 def admin_complaint_query(
     db: Session,
     search: Optional[str] = None,
@@ -119,22 +147,32 @@ def admin_complaint_query(
         )
 
     if language:
-        query = query.filter(Complaint.language == language)
+        query = query.filter(
+            Complaint.language == language
+        )
 
     if priority:
-        query = query.filter(Complaint.priority == priority)
+        query = query.filter(
+            Complaint.priority == priority
+        )
 
     if status:
-        query = query.filter(Complaint.status == status)
+        query = query.filter(
+            Complaint.status == status
+        )
 
     if date_from:
         query = query.filter(
-            Complaint.created_at >= datetime.combine(date_from, time.min)
+            Complaint.created_at >= datetime.combine(
+                date_from, time.min
+            )
         )
 
     if date_to:
         query = query.filter(
-            Complaint.created_at <= datetime.combine(date_to, time.max)
+            Complaint.created_at <= datetime.combine(
+                date_to, time.max
+            )
         )
 
     return query.order_by(Complaint.created_at.desc())
@@ -160,6 +198,10 @@ def admin_complaint_response(complaint: Complaint):
     }
 
 
+# --------------------------------------------------
+# COMPLAINT MANAGEMENT
+# --------------------------------------------------
+
 @router.get("/complaints")
 def get_all_complaints(
     search: Optional[str] = Query(None),
@@ -180,11 +222,21 @@ def get_all_complaints(
         )
 
     complaints = admin_complaint_query(
-        db, search, complaint_id, category,
-        language, priority, status, date_from, date_to
+        db,
+        search,
+        complaint_id,
+        category,
+        language,
+        priority,
+        status,
+        date_from,
+        date_to
     ).all()
 
-    return [admin_complaint_response(c) for c in complaints]
+    return [
+        admin_complaint_response(complaint)
+        for complaint in complaints
+    ]
 
 
 @router.get("/complaints/{complaint_id}")
@@ -231,10 +283,11 @@ def get_manual_review_complaints(
     return {
         "total": len(complaints),
         "complaints": [
-            admin_complaint_response(c)
-            for c in complaints
+            admin_complaint_response(complaint)
+            for complaint in complaints
         ]
     }
+
 
 @router.patch("/complaints/{complaint_id}/classify")
 def manually_classify_complaint(
@@ -283,6 +336,11 @@ def manually_classify_complaint(
         "review_required": complaint.review_required
     }
 
+
+# --------------------------------------------------
+# ANALYTICS
+# --------------------------------------------------
+
 @router.get("/analytics")
 def get_admin_analytics(
     db: Session = Depends(get_db),
@@ -318,3 +376,136 @@ def get_admin_analytics(
         )
     }
 
+
+# --------------------------------------------------
+# STAFF ACCOUNT MANAGEMENT
+# --------------------------------------------------
+
+@router.get(
+    "/accounts",
+    response_model=list[StaffAccountResponse]
+)
+def get_staff_accounts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user),
+):
+    return (
+        db.query(User)
+        .filter(User.role.in_(["admin", "department"]))
+        .order_by(User.created_at.desc())
+        .all()
+    )
+
+
+@router.post(
+    "/accounts",
+    response_model=StaffAccountResponse
+)
+def create_staff_account(
+    data: StaffAccountCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user),
+):
+    email = str(data.email).lower().strip()
+
+    existing_user = db.query(User).filter(
+        User.email == email
+    ).first()
+
+    if existing_user:
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists."
+        )
+
+    if data.role == "department":
+        if (
+            not data.department
+            or data.department not in VALID_DEPARTMENTS
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Select a valid department."
+            )
+
+    elif data.department:
+        raise HTTPException(
+            status_code=400,
+            detail="Admin accounts must not be assigned to a department."
+        )
+
+    user = User(
+        name=data.name.strip(),
+        email=email,
+        mobile=None,
+        role=data.role,
+        department=(
+            data.department
+            if data.role == "department"
+            else None
+        ),
+        is_active=False,
+        is_verified=False,
+    )
+
+    db.add(user)
+
+    try:
+        db.commit()
+        db.refresh(user)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not create the account."
+        )
+
+    return user
+
+
+@router.patch(
+    "/accounts/{user_id}/status",
+    response_model=StaffAccountResponse
+)
+def update_staff_account_status(
+    user_id: int,
+    data: StaffAccountStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_admin_user),
+):
+    account = db.query(User).filter(
+        User.id == user_id,
+        User.role.in_(["admin", "department"])
+    ).first()
+
+    if not account:
+        raise HTTPException(
+            status_code=404,
+            detail="Staff account not found."
+        )
+
+    if account.id == current_user.id and not data.is_active:
+        raise HTTPException(
+            status_code=400,
+            detail="You cannot deactivate your own account."
+        )
+
+    if data.is_active and not account.is_verified:
+        raise HTTPException(
+            status_code=400,
+            detail="The staff member must verify their email before activation."
+        )
+
+    account.is_active = data.is_active
+
+    try:
+        db.commit()
+        db.refresh(account)
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not update the account status."
+        )
+
+    return account

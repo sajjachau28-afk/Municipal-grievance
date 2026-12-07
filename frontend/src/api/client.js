@@ -14,7 +14,6 @@ const http = axios.create({
   },
 });
 
-// Attach JWT to protected backend requests.
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
 
@@ -33,6 +32,14 @@ function getContactPayload(contact) {
   }
 
   return { mobile: value.replace(/\s/g, "") };
+}
+
+function requireBackendForStaffManagement() {
+  if (useMockApi) {
+    throw new Error(
+      "Staff account management requires the backend API. Set VITE_USE_MOCK_API=false in your frontend environment file and restart the frontend."
+    );
+  }
 }
 
 export const apiClient = {
@@ -76,12 +83,25 @@ export const apiClient = {
       otp: payload.otp,
     });
 
+    // An inactive staff account can verify its email,
+    // but the backend deliberately does not issue a token.
+    if (!data.access_token) {
+      return {
+        user: null,
+        verified: data.verified ?? true,
+        active: data.active ?? false,
+        message:
+          data.message ||
+          "Your email has been verified. Your account is awaiting admin activation.",
+      };
+    }
+
     localStorage.setItem(TOKEN_KEY, data.access_token);
 
     try {
       const user = await this.getCurrentUser();
       localStorage.setItem(USER_KEY, JSON.stringify(user));
-      return { user };
+      return { user, verified: true, active: true };
     } catch (error) {
       this.logout();
       throw error;
@@ -156,7 +176,7 @@ export const apiClient = {
     return data;
   },
 
-  // Admin
+  // Admin complaint management
 
   async adminGetComplaints(params = {}) {
     if (useMockApi) return mockApi.adminGetComplaints();
@@ -202,6 +222,39 @@ export const apiClient = {
       `/admin/complaints/${encodeURIComponent(id)}/classify`,
       { category: payload.category }
     );
+    return data;
+  },
+
+  // Admin staff account management
+
+  async adminGetStaffAccounts() {
+    requireBackendForStaffManagement();
+
+    const { data } = await http.get("/admin/accounts");
+    return data;
+  },
+
+  async adminCreateStaffAccount(payload) {
+    requireBackendForStaffManagement();
+
+    const { data } = await http.post("/admin/accounts", {
+      name: payload.name.trim(),
+      email: payload.email.trim().toLowerCase(),
+      role: payload.role,
+      department: payload.role === "department" ? payload.department : null,
+    });
+
+    return data;
+  },
+
+  async adminUpdateStaffAccountStatus(userId, isActive) {
+    requireBackendForStaffManagement();
+
+    const { data } = await http.patch(
+      `/admin/accounts/${encodeURIComponent(userId)}/status`,
+      { is_active: isActive }
+    );
+
     return data;
   },
 

@@ -10,6 +10,7 @@ import SubmitComplaintPage from "./pages/SubmitComplaintPage";
 import MyComplaintsPage from "./pages/MyComplaintsPage";
 import AdminDashboardPage from "./pages/AdminDashboardPage";
 import DepartmentDashboardPage from "./pages/DepartmentDashboardPage";
+import ManageAccountsPage from "./pages/ManageAccountsPage";
 
 function LoginRoute({ setSession }) {
   return <LoginOtpPage onSessionChange={setSession} />;
@@ -40,23 +41,27 @@ function ProtectedRoute({ session, allowedRoles, children }) {
 
 export default function App() {
   const [session, setSession] = useState(() => apiClient.getSession());
-  const [loading, setLoading] = useState(!import.meta.env.VITE_USE_MOCK_API ||
-    import.meta.env.VITE_USE_MOCK_API === "false");
+  const [loading, setLoading] = useState(
+    !import.meta.env.VITE_USE_MOCK_API ||
+    import.meta.env.VITE_USE_MOCK_API === "false"
+  );
 
   useEffect(() => {
     let active = true;
 
-    apiClient.refreshSession().then((user) => {
-      if (active) {
-        setSession(user);
-        setLoading(false);
-      }
-    }).catch(() => {
-      if (active) {
-        setSession(null);
-        setLoading(false);
-      }
-    });
+    apiClient.refreshSession()
+      .then((user) => {
+        if (active) {
+          setSession(user);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setSession(null);
+          setLoading(false);
+        }
+      });
 
     return () => {
       active = false;
@@ -119,6 +124,15 @@ export default function App() {
             element={
               <ProtectedRoute session={session} allowedRoles={["admin"]}>
                 <AdminDashboardPage session={session} />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/accounts"
+            element={
+              <ProtectedRoute session={session} allowedRoles={["admin"]}>
+                <ManageAccountsPage session={session} />
               </ProtectedRoute>
             }
           />

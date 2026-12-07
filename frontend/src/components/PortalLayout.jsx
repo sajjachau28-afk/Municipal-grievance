@@ -125,7 +125,10 @@ export default function PortalLayout({
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  const isAdmin = pathname.startsWith("/staff-console");
+  const isAdmin =
+    pathname.startsWith("/staff-console") ||
+    pathname.startsWith("/admin");
+
   const isDepartment = pathname.startsWith("/department-console");
 
   const isStaffLogin =
@@ -208,7 +211,7 @@ export default function PortalLayout({
               </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <div className="hidden text-right sm:block">
                 <p className="text-sm font-semibold text-slate-800">
                   {session?.name || "Staff member"}
@@ -223,6 +226,33 @@ export default function PortalLayout({
               <div className="hidden h-9 w-9 items-center justify-center rounded-full bg-[#E7F0F8] text-sm font-bold text-[#0F4C81] sm:flex">
                 {(session?.name || "N").charAt(0).toUpperCase()}
               </div>
+
+              {isAdmin && (
+                <Link
+                  to="/admin/accounts"
+                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-semibold transition ${
+                    pathname === "/admin/accounts"
+                      ? "border-[#0F4C81] bg-[#EAF2FA] text-[#0F4C81]"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-[#0F4C81] hover:bg-[#F1F6FB] hover:text-[#0F4C81]"
+                  }`}
+                >
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="10" cy="7" r="4" />
+                    <path d="M20 8v6M23 11h-6" />
+                  </svg>
+                  <span className="hidden sm:inline">Manage Accounts</span>
+                  <span className="sm:hidden">Accounts</span>
+                </Link>
+              )}
 
               <LogoutButton onClick={handleLogout} />
             </div>
@@ -253,36 +283,36 @@ export default function PortalLayout({
           />
 
           <div className="flex flex-wrap items-center gap-2">
-  {session ? (
-    <>
-      <Link
-        to="/submit"
-        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-          pathname === "/submit"
-            ? "bg-[#EAF2FA] text-[#0F4C81]"
-            : "text-slate-600 hover:bg-slate-100"
-        }`}
-      >
-        Submit Complaint
-      </Link>
+            {session ? (
+              <>
+                <Link
+                  to="/submit"
+                  className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                    pathname === "/submit"
+                      ? "bg-[#EAF2FA] text-[#0F4C81]"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  Submit Complaint
+                </Link>
 
-      <Link
-        to="/complaints"
-        className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-          pathname.startsWith("/complaints")
-            ? "bg-[#EAF2FA] text-[#0F4C81]"
-            : "text-slate-600 hover:bg-slate-100"
-        }`}
-      >
-        My Complaints
-      </Link>
+                <Link
+                  to="/complaints"
+                  className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                    pathname.startsWith("/complaints")
+                      ? "bg-[#EAF2FA] text-[#0F4C81]"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  My Complaints
+                </Link>
 
-      <LogoutButton onClick={handleLogout} />
-    </>
-  ) : (
-    <PublicPortalLinks pathname={pathname} />
-  )}
-</div>
+                <LogoutButton onClick={handleLogout} />
+              </>
+            ) : (
+              <PublicPortalLinks pathname={pathname} />
+            )}
+          </div>
         </div>
       </header>
 
