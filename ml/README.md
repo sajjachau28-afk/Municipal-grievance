@@ -101,15 +101,36 @@ The predicted category is mapped to a project-defined department:
 
 These are application-level mappings and should be aligned with the actual departments used by the municipality.
 
-## 8. Priority Assignment
+## 8. Priority Assignment and Manual Review
 
-Priority is assigned separately from the ML category prediction.
+Priority is assigned separately from category prediction using rule-based phrase matching.
 
-The current routing module uses rule-based matching to assign:
-- High
-- Normal
+The supported priority levels are:
+High
+Normal
 
-This is not an ML priority prediction model. The current keyword rules should be extended to cover urgent expressions in Hindi and Hinglish before production deployment.
+The current routing module includes predefined urgent expressions in:
+English
+Hindi
+Hinglish
+
+Examples of urgency indicators include emergency situations, accidents, injuries, flooding, overflowing drains, electrical hazards and contaminated drinking water.
+
+The priority logic is implemented in ml/src/routing.py.
+
+# Manual review
+
+The prediction service uses a provisional review threshold of 0.40.
+
+When the model score is below this threshold:
+review_required is returned as true.
+
+The department is set to Manual Review Required.
+The complaint should be reviewed by an authorised person before automatic department routing.
+
+A high-priority complaint must not be delayed merely because manual review is required. The backend should ensure prompt human triage of urgent complaints.
+
+Important: The model score is not a calibrated probability of correctness. The 0.40 threshold is provisional and has not been independently validated.
 
 ## 9. Project Structure
 
@@ -220,12 +241,23 @@ The initial status is `Submitted`.
 ## 13. Important Limitations
 
 - The classifier predicts one category per complaint.
+
 - Complaints containing multiple unrelated issues may require manual review or future multi-label classification.
+
 - The dataset contains synthetic and translated examples, so results should not be interpreted as proof of performance on all real municipal complaints.
+
 - English validation performance is lower than Hindi and Hinglish validation performance.
-- Priority assignment currently relies on rule-based keyword matching.
+
+- Priority assignment relies on predefined phrase matching and may not identify every urgent expression.
+
 - The review threshold is provisional and has not been independently calibrated.
+
+- The model score is not a calibrated probability.
+
 - The augmented model has not yet been evaluated on the final-test split.
+
+- Department names and mappings are application-level definitions that may need adjustment for the actual municipality.
+
 
 ## 14. Future Improvements
 
@@ -235,3 +267,5 @@ The initial status is `Submitted`.
 - Improve handling of complaints containing multiple issues.
 - Calibrate prediction confidence and validate the manual-review threshold.
 - Monitor classification errors after integration.
+- Improve classification performance on English complaints.
+- Validate department mappings with municipal requirements.

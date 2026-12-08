@@ -6,3 +6,7 @@ __pycache__/
 .DS_Store
 nlp/data/raw/
 nlp/data/processed/translated_gaps_checkpoint.csv
+backend/*.db
+*.sqlite3
+generate_admin_token.py
+generate_test_token.py
