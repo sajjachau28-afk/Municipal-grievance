@@ -13,7 +13,7 @@
 
 A web application in which citizens submit civic complaints, a machine-learning model assigns each complaint to one of eight municipal categories, rule-based logic sets its priority and routes it to a department, and administrators and department staff manage it through role-specific dashboards. The user interface is branded **NagarSetu**.
 
-> This is a college mini project. It is a working prototype, not a production municipal system. See [Limitations](#17-limitations) before relying on any result.
+> This is a college mini project. It is a working prototype, not a production municipal system. See [Limitations](#17-limitations) before relying on any results.
 
 ---
 
