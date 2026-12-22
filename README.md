@@ -823,9 +823,7 @@ The following are **not implemented** and are listed as possible directions:
 - **English performance:** Validation macro F1 is lower for English (89.04%) than for Hindi and Hinglish (about 95%).
 - **Single category:** Each complaint receives one category; complaints describing several issues may be misrouted or need review.
 - **Priority:** Priority is phrase matching with only two levels (High, Normal) and can miss urgent complaints that do not use a listed phrase.
-- **Language selection:** The citizen chooses English, Hindi or Hinglish on the form; the system does not detect the language automatically.
 - **OTP and notifications:** OTPs are printed to the backend terminal; no email or SMS provider is configured, and no status notifications are sent.
-- **Mock mode:** The frontend uses the mock API by default. It must be switched off to use the backend.
 - **Citizen tracking:** The citizen status timeline is derived from the current status. Detailed status history is exposed to department users only.
 - **Configuration:** The CORS origin is hard-coded to `http://localhost:5173`; `ALGORITHM` and the token lifetime are hard-coded.
 - **Retraining:** The training scripts expect intermediate files (`ml/reports/model_train*.csv`, `validation.csv`, `final_test.csv`) that are not committed, and raw data in `nlp/data/raw/` is git-ignored. Regenerating them requires the notebooks and source datasets.
